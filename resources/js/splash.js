@@ -1,6 +1,6 @@
-// Laadscherm (zie resources/views/components/splash.blade.php).
+// Laadscherm (zie resources/views/layouts/base.html).
 // Bij het openen: de splash verschijnt pas na 0,3 s (CSS) en verdwijnt zodra de pagina geladen is.
-// Bij wisselen van pagina (wire:navigate): opnieuw pas tonen als het langer dan 0,3 s duurt.
+// Bij wisselen van pagina (Turbo): opnieuw pas tonen als het langer dan 0,3 s duurt.
 
 function splash() {
     return document.getElementById('takkie-splash');
@@ -29,8 +29,13 @@ if (document.readyState === 'complete') {
     window.addEventListener('load', hide, { once: true });
 }
 
-document.addEventListener('livewire:navigate', showDelayed);
-document.addEventListener('livewire:navigated', hide);
+document.addEventListener('turbo:visit', (event) => {
+    // niet bij verversen op dezelfde pagina (polling, melding na een actie)
+    if (event.detail.action !== 'replace') {
+        showDelayed();
+    }
+});
+document.addEventListener('turbo:load', hide);
 
 // terug-knop / bfcache: nooit met een zichtbare splash terugkomen
 window.addEventListener('pageshow', hide);

@@ -1,0 +1,98 @@
+{% import "components" as ui %}
+<!DOCTYPE html>
+<html lang="nl" data-theme="{% block theme %}{{ theme|default("takkie-light") }}{% endblock %}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="theme-color" content="{% block theme_color %}{{ theme_color|default("#f0bcd0") }}{% endblock %}">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="turbo-cache-control" content="no-cache">
+        <meta name="turbo-refresh-method" content="morph">
+        <meta name="turbo-refresh-scroll" content="preserve">
+        <title>{% block title %}{% endblock %} — {{ app_name }}</title>
+        {% block meta %}{% endblock %}
+        <link rel="icon" href="/icon-192.png">
+        <link rel="manifest" href="/manifest.json">
+        <link rel="apple-touch-icon" href="/icon-192.png">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="apple-mobile-web-app-title" content="Takkie">
+        {{ vite("resources/css/app.css", "resources/js/app.js") }}
+    </head>
+    <body class="min-h-screen">
+        <style>
+            .takkie-splash {
+                position: fixed;
+                inset: 0;
+                z-index: 60;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: var(--background, #faf6f3);
+                opacity: 0;
+                pointer-events: none;
+                /* na 0,3 s tonen; vangnet: na 10 s altijd weg, ook als JavaScript niet laadt */
+                animation: takkie-splash-in 0.2s ease-out 0.3s forwards, takkie-splash-out 0.3s ease-in 10s forwards;
+            }
+            .takkie-splash.is-hidden {
+                display: none;
+            }
+            .takkie-splash span {
+                font-size: 2.25rem;
+                line-height: 1;
+                animation: takkie-splash-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            @keyframes takkie-splash-in {
+                to { opacity: 1; pointer-events: auto; }
+            }
+            @keyframes takkie-splash-out {
+                to { opacity: 0; pointer-events: none; visibility: hidden; }
+            }
+            @keyframes takkie-splash-pulse {
+                50% { opacity: 0.5; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .takkie-splash span { animation: none; }
+            }
+        </style>
+        <div id="takkie-splash" class="takkie-splash" role="status" aria-label="Laden">
+            <span aria-hidden="true">🌿</span>
+        </div>
+
+        {#- Melding van de vorige stap; resources/js/app.js maakt er events van -#}
+        {% if session("flash") %}<script type="application/json" id="flash">{{ session("flash")|tojson }}</script>{% endif %}
+
+        <div
+            id="toaster"
+            data-turbo-permanent
+            x-data="{
+                toasts: [],
+                add(toast) {
+                    const id = Date.now() + Math.random();
+                    this.toasts.push({ id, type: toast.type ?? 'success', message: toast.message });
+                    setTimeout(() => this.remove(id), 4000);
+                },
+                remove(id) { this.toasts = this.toasts.filter(t => t.id !== id); },
+            }"
+            x-on:toast.window="add($event.detail)"
+            class="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4"
+            aria-live="polite"
+        >
+            <template x-for="toast in toasts" :key="toast.id">
+                <div
+                    x-transition.opacity.duration.200ms
+                    class="pointer-events-auto w-full max-w-sm rounded-xl border px-4 py-3 text-sm font-semibold shadow-soft"
+                    :class="toast.type === 'error'
+                        ? 'border-destructive/30 bg-destructive-soft text-destructive'
+                        : 'border-success/30 bg-card text-foreground'"
+                    role="status"
+                    x-text="toast.message"
+                    x-on:click="remove(toast.id)"
+                ></div>
+            </template>
+        </div>
+
+        {% block body %}{% endblock %}
+    </body>
+</html>

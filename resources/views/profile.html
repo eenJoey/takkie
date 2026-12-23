@@ -1,0 +1,162 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Profiel{% endblock %}
+{% block content %}
+<div class="grid max-w-lg items-start gap-6 lg:max-w-none lg:grid-cols-2">
+    {{ ui.page_header("Profiel", subtitle="Beheer je gegevens en voorkeuren.", class="lg:col-span-2") }}
+
+    <section class="space-y-5 rounded-3xl bg-card p-6 shadow-card">
+        <form method="POST" action="/profiel/foto" enctype="multipart/form-data" x-data>
+            {{ csrf_field() }}
+            <div class="flex items-center gap-4">
+                <button type="button" x-on:click="$refs.photo.click()" class="group relative rounded-full" aria-label="Profielfoto wijzigen">
+                    {{ ui.avatar(me, class="size-20 text-2xl") }}
+                    <span class="absolute inset-0 flex items-center justify-center rounded-full bg-foreground/40 opacity-0 transition group-hover:opacity-100">{{ ui.icon("camera", class="size-6 text-background") }}</span>
+                </button>
+                <div>
+                    {% call ui.button(variant="outline", attrs={"class": "rounded-full", "x-on:click": "$refs.photo.click()"}) %}Foto wijzigen{% endcall %}
+                    <p class="mt-1 text-xs text-muted-foreground">JPG, PNG of WebP · max 5 MB</p>
+                </div>
+                <input x-ref="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="hidden" x-on:change="if ($el.files.length) $el.form.requestSubmit()">
+            </div>
+            {{ ui.field_error(error("photo")) }}
+        </form>
+
+        <form method="POST" action="/profiel/naam" class="space-y-3">
+            {{ csrf_field() }}
+            <div>
+                {{ ui.label("Weergavenaam", for="dname") }}
+                {{ ui.input({"id": "dname", "name": "name", "value": old("name", me.name), "maxlength": 60}) }}
+                {{ ui.field_error(error("name")) }}
+            </div>
+            <div>
+                {{ ui.label("E-mail", for="mail") }}
+                {{ ui.input({"id": "mail", "value": email, "disabled": true, "class": "opacity-70"}) }}
+            </div>
+            {% call ui.button(attrs={"type": "submit", "class": "rounded-full", "data-turbo-submits-with": "Bezig…"}) %}Opslaan{% endcall %}
+        </form>
+    </section>
+
+    <a href="/held" class="group flex items-center gap-4 rounded-3xl bg-card p-6 shadow-card transition hover:ring-2 hover:ring-primary/30">
+        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-2xl" aria-hidden="true">⚔️</span>
+        <span class="min-w-0 flex-1">
+            <span class="block font-bold">Mijn held</span>
+            <span class="block text-sm text-muted-foreground">Held-level {{ hero_level }} · levels, koken en prestige</span>
+        </span>
+        {{ ui.icon("chevron-right", class="size-5 text-muted-foreground transition group-hover:translate-x-0.5") }}
+    </a>
+
+    <section class="space-y-3 rounded-3xl bg-card p-6 shadow-card">
+        <div>
+            <h2 class="font-bold">Starttabblad</h2>
+            <p class="text-sm text-muted-foreground">Dit tabblad wordt geopend als je Takkie start.</p>
+        </div>
+        <form method="POST" action="/profiel/start" x-data>
+            {{ csrf_field() }}
+            {% call ui.select({"name": "start_page", "aria-label": "Starttabblad", "x-on:change": "$el.form.requestSubmit()"}) %}
+                {% for page in start_pages %}<option value="{{ page.value }}" {% if page.selected %}selected{% endif %}>{{ page.label }}</option>{% endfor %}
+            {% endcall %}
+        </form>
+    </section>
+
+    <section class="space-y-3 rounded-3xl bg-card p-6 shadow-card">
+        <div>
+            <h2 class="font-bold">Kleuren</h2>
+            <p class="text-sm text-muted-foreground">Alleen voor jou; anderen in je huishouden houden hun eigen kleuren.</p>
+        </div>
+        <form method="POST" action="/profiel/kleuren" role="radiogroup" aria-label="Kleuren" class="grid gap-2 sm:grid-cols-2">
+            {{ csrf_field() }}
+            {% for option in themes %}
+                {% set selected = option == theme %}
+                <button type="submit" name="theme" value="{{ option }}" role="radio" aria-checked="{{ "true" if selected else "false" }}" aria-label="Kleuren {{ loop.index }}"
+                    class="flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition {{ "border-primary" if selected else "border-border hover:border-border-strong" }}">
+                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full border-2 {{ "border-primary bg-primary text-primary-foreground" if selected else "border-border-strong" }}">
+                        {% if selected %}{{ ui.icon("check", class="size-3.5") }}{% endif %}
+                    </span>
+                    {#- data-theme zet de kleuren van die stelling alleen binnen dit balkje -#}
+                    <span data-theme="{{ option }}" class="flex h-8 flex-1 overflow-hidden rounded-full border border-border-strong">
+                        <span class="flex-1 bg-background"></span>
+                        <span class="flex-1 bg-sidebar"></span>
+                        <span class="flex-1 bg-secondary"></span>
+                        <span class="flex-1 bg-accent"></span>
+                        <span class="flex-1 bg-primary"></span>
+                        <span class="flex-1 bg-foreground"></span>
+                    </span>
+                </button>
+            {% endfor %}
+        </form>
+    </section>
+
+    <section class="space-y-3 rounded-3xl bg-card p-6 shadow-card">
+        <div>
+            <h2 class="font-bold">Huishoudens</h2>
+            <p class="text-sm text-muted-foreground">Je huidige huishouden wordt ook geopend als je Takkie start.</p>
+        </div>
+        <ul class="space-y-2">
+            {% for item in households %}
+                {% set current = item.id == household.id %}
+                <li class="flex items-center gap-3 rounded-2xl border px-4 py-3 {{ "border-primary bg-primary/10" if current else "border-border" }}">
+                    {{ ui.icon("check" if current else "users", class="size-5 text-primary" if current else "size-5 text-muted-foreground") }}
+                    <span class="min-w-0 flex-1 truncate font-semibold">{{ item.name }}</span>
+                    {% if current %}
+                        {% call ui.button(size="sm", variant="secondary", href="/household", attrs={"class": "rounded-full"}) %}Bekijken{% endcall %}
+                    {% else %}
+                        {% call ui.action("/household/switch") %}
+                            <input type="hidden" name="household_id" value="{{ item.id }}">
+                            <input type="hidden" name="from_profile" value="1">
+                            {% call ui.button(size="sm", variant="outline", attrs={"type": "submit", "class": "rounded-full"}) %}Wisselen{% endcall %}
+                        {% endcall %}
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+        <a href="/household" class="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline">{{ ui.icon("plus") }} Nieuw huishouden of uitnodiging</a>
+    </section>
+
+    <section id="notification-settings" data-turbo-permanent class="space-y-4 rounded-3xl bg-card p-6 shadow-card" x-data="takkieNotifications({{ notifications|js }})">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h2 class="flex items-center gap-2 font-bold">{{ ui.icon("bell") }} Meldingen</h2>
+                <p class="text-sm text-muted-foreground">Ontvang een melding op de dagen dat er taken openstaan.</p>
+            </div>
+            <button type="button" role="switch" :aria-checked="enabled ? 'true' : 'false'" aria-label="Meldingen aan of uit"
+                x-on:click="toggle()" :disabled="! supported || busy"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-50"
+                :class="enabled ? 'bg-primary' : 'bg-input'">
+                <span class="inline-block size-5 rounded-full bg-card shadow transition" :class="enabled ? 'translate-x-5' : 'translate-x-0.5'"></span>
+            </button>
+        </div>
+
+        <p x-show="! supported" x-cloak class="text-sm text-destructive">
+            Dit apparaat/browser ondersteunt geen pushmeldingen. Installeer Takkie als app (Delen → Zet op beginscherm) en probeer opnieuw.
+        </p>
+
+        <div x-show="enabled" x-cloak class="space-y-4">
+            <div class="space-y-2">
+                <p class="mb-1.5 block text-sm font-semibold">Meldingsmomenten (<span x-text="times.length"></span>/<span x-text="max"></span>)</p>
+                <template x-for="(time, index) in times" :key="index">
+                    <div class="flex items-center gap-2">
+                        {{ ui.input({"type": "time", "x-model": "times[index]", "class": "w-36", ":aria-label": "`Meldingsmoment ${index + 1}`"}) }}
+                        <button type="button" x-show="times.length > 1" x-on:click="times.splice(index, 1)" class="p-1 text-muted-foreground hover:text-destructive" aria-label="Moment verwijderen">{{ ui.icon("x") }}</button>
+                    </div>
+                </template>
+                {% call ui.button(variant="outline", size="sm", attrs={"class": "rounded-full", "x-show": "times.length < max", "x-on:click": "times.push('18:00')"}) %}{{ ui.icon("plus") }} Moment toevoegen{% endcall %}
+            </div>
+
+            <label class="flex items-center gap-3 text-sm">
+                <input type="checkbox" x-model="onlyAssigned" class="size-4 accent-primary">
+                Alleen taken die aan mij zijn toegewezen
+            </label>
+
+            <div class="flex flex-wrap gap-2">
+                {% call ui.button(attrs={"class": "rounded-full", "x-on:click": "save()", ":disabled": "busy"}) %}Opslaan{% endcall %}
+                {% call ui.button(variant="outline", attrs={"class": "rounded-full", "x-show": "deviceOn", "x-on:click": "turnOffDevice()", ":disabled": "busy"}) %}Dit apparaat uitzetten{% endcall %}
+            </div>
+        </div>
+    </section>
+
+    {% call ui.action("/logout", class="lg:col-span-2") %}
+        {% call ui.button(variant="outline", attrs={"type": "submit", "class": "rounded-full"}) %}{{ ui.icon("log-out") }} Uitloggen{% endcall %}
+    {% endcall %}
+</div>
+{% endblock %}

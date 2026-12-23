@@ -1,0 +1,43 @@
+name: takkie-rust
+
+services:
+  app:
+    build: { context: ., target: dev }
+    image: takkie-rust-dev
+    command: sh -c "cargo run -- migrate --force && exec cargo run"
+    ports: ["8000:8000"]
+    environment: { SERVER_HOST: 0.0.0.0 }
+    volumes:
+      - .:/app
+      - target:/app/target
+      - cargo:/usr/local/cargo/registry
+      - node_modules:/app/node_modules
+    depends_on: { db: { condition: service_healthy } }
+
+  scheduler:
+    image: takkie-rust-dev
+    profiles: [scheduler]
+    command: cargo run -- schedule:work
+    volumes:
+      - .:/app
+      - target:/app/target
+      - cargo:/usr/local/cargo/registry
+    depends_on: { db: { condition: service_healthy } }
+
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: takkie
+      MARIADB_ROOT_PASSWORD: takkie
+    ports: ["127.0.0.1:3317:3306"]
+    volumes: ["db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:8026:8025"]
+
+volumes: { target: {}, cargo: {}, node_modules: {}, db: {} }

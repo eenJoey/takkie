@@ -1,0 +1,106 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Beloningen{% endblock %}
+{% block content %}
+{% set chosen = old("icon", "🎁") %}
+<div class="space-y-6">
+    {% call ui.page_header("Beloningen", subtitle="Wissel je punten in voor iets leuks 🎁") %}
+        {% call ui.button(attrs={"class": "rounded-full shadow-card", "x-data": true, "x-on:click": "$dispatch('open-dialog', 'reward-form')"}) %}{{ ui.icon("plus") }} Nieuw{% endcall %}
+    {% endcall %}
+
+    {% if not rewards %}
+        {{ ui.empty_state("Nog geen beloningen", emoji="🎁", description="Maak je eerste beloning: bv. '1 uur gamen — 50 punten'.") }}
+    {% else %}
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {% for reward in rewards %}
+                {% set can_afford = balance >= reward.cost_points %}
+                <div id="reward-{{ reward.id }}" class="flex flex-col rounded-2xl bg-card p-5 shadow-card">
+                    <div class="flex items-start justify-between">
+                        <div class="text-4xl">{{ reward.icon or "🎁" }}</div>
+                        {% call ui.action("/rewards/" ~ reward.id, method="DELETE") %}
+                            <button type="submit" class="p-1 text-muted-foreground hover:text-destructive" aria-label="Verwijderen">{{ ui.icon("trash") }}</button>
+                        {% endcall %}
+                    </div>
+                    <h3 class="mt-2 font-bold break-words">{{ reward.title }}</h3>
+                    {% if reward.description %}<p class="mt-1 line-clamp-2 text-sm text-muted-foreground">{{ reward.description }}</p>{% endif %}
+                    <div class="flex-1"></div>
+                    <div class="mt-4 flex items-center justify-between border-t border-border pt-3">
+                        {{ ui.points(reward.cost_points, size="md") }}
+                        {% call ui.action("/rewards/" ~ reward.id ~ "/redeem") %}
+                            {% call ui.button(size="sm", attrs={"type": "submit", "class": "rounded-full", "disabled": not can_afford}) %}{{ "Inwisselen" if can_afford else "Te duur" }}{% endcall %}
+                        {% endcall %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% set medals = ["🥇", "🥈", "🥉"] %}
+    <section>
+        <h2 class="mb-2 flex items-center gap-2 text-lg font-bold">{{ ui.icon("trophy", class="size-5 text-warning") }} Scorebord</h2>
+        <div class="divide-y divide-border overflow-hidden rounded-2xl bg-card shadow-card">
+            {% for member in leaderboard %}
+                <div class="flex items-center gap-3 px-3 py-2 {{ "bg-primary/5" if member.user.id == me.id }}">
+                    <span class="w-7 text-center text-base">{{ medals[loop.index0] if loop.index0 < 3 else "#" ~ loop.index }}</span>
+                    {{ ui.avatar(member.user, class="size-8 text-xs") }}
+                    <span class="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {{ member.user.name }}
+                        {% if member.user.id == me.id %}<span class="text-xs text-muted-foreground"> (jij)</span>{% endif %}
+                    </span>
+                    {{ ui.points(member.points, size="md") }}
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if history %}
+        <section>
+            <h2 class="mb-3 text-lg font-bold">Jouw recente inwisselingen</h2>
+            <div class="divide-y divide-border rounded-2xl bg-card shadow-card">
+                {% for redemption in history %}
+                    <div class="flex items-center gap-3 px-4 py-3">
+                        <span class="text-xl">{{ redemption.icon or "🎁" }}</span>
+                        <span class="min-w-0 flex-1 truncate font-medium">{{ redemption.title }}</span>
+                        <span class="text-sm text-muted-foreground">{{ redemption.date }}</span>
+                        <span class="font-bold text-destructive">-{{ redemption.points }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% call ui.dialog("reward-form", "Nieuwe beloning", open=errors) %}
+        <form method="POST" action="/rewards" class="space-y-3">
+            {{ csrf_field() }}
+            <div>
+                {{ ui.label("Titel", for="reward-title") }}
+                {{ ui.input({"id": "reward-title", "name": "title", "value": old("title"), "required": true, "maxlength": 120, "placeholder": "1 uur gamen"}) }}
+                {{ ui.field_error(error("title")) }}
+            </div>
+            <div>
+                {{ ui.label("Beschrijving", for="reward-description") }}
+                {{ ui.textarea(old("description", ""), {"id": "reward-description", "name": "description", "maxlength": 2000}) }}
+                {{ ui.field_error(error("description")) }}
+            </div>
+            <div>
+                {{ ui.label("Punten kosten", for="reward-cost") }}
+                {{ ui.input({"id": "reward-cost", "type": "number", "name": "cost_points", "value": old("cost_points", 50), "min": 0, "max": 100000, "required": true}) }}
+                {{ ui.field_error(error("cost_points")) }}
+            </div>
+            <fieldset>
+                <legend class="mb-1.5 block text-sm font-semibold">Icoon</legend>
+                <div class="mt-1 flex flex-wrap gap-1.5">
+                    {% for option in icons %}
+                        <label class="grid size-10 cursor-pointer place-items-center rounded-xl bg-muted text-xl transition hover:bg-accent/30 has-checked:bg-primary/20 has-checked:ring-2 has-checked:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                            <input type="radio" name="icon" value="{{ option }}" class="sr-only" aria-label="Icoon {{ option }}" {% if option == chosen %}checked{% endif %}>
+                            {{ option }}
+                        </label>
+                    {% endfor %}
+                </div>
+                {{ ui.field_error(error("icon")) }}
+            </fieldset>
+            {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full", "data-turbo-submits-with": "Opslaan…"}) %}Aanmaken{% endcall %}
+        </form>
+    {% endcall %}
+</div>
+{% endblock %}

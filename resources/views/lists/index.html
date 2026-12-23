@@ -1,0 +1,44 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Lijstjes{% endblock %}
+{% block content %}
+{{ ui.page_header("Lijstjes", subtitle="Maak een nieuwe lijst of open een bestaande.") }}
+
+<div class="mb-4 grid gap-4 md:grid-cols-2">
+    {% call ui.card() %}
+        <form method="GET" action="/lijstjes" data-live-search>
+            {{ ui.input({"type": "search", "name": "q", "value": q, "placeholder": "Zoek lijstjes...", "aria-label": "Zoek lijstjes"}) }}
+        </form>
+    {% endcall %}
+    {% call ui.card() %}
+        <form method="POST" action="/lijstjes">
+            {{ csrf_field() }}
+            <label for="new-list-name" class="mb-2 block text-sm font-semibold text-muted-foreground">Nieuwe lijst</label>
+            <div class="flex gap-2">
+                {{ ui.input({"id": "new-list-name", "name": "name", "value": old("name"), "required": true, "maxlength": 255}) }}
+                {% call ui.button(attrs={"type": "submit", "class": "min-w-11"}) %}{{ ui.icon("plus", class="size-5") }}<span class="sr-only">Lijst toevoegen</span>{% endcall %}
+            </div>
+            {{ ui.field_error(error("name")) }}
+        </form>
+    {% endcall %}
+</div>
+
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    {% for list in lists %}
+        {% call ui.card(class="flex flex-col justify-center", id="list-" ~ list.id) %}
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <h3 class="min-w-0 flex-1 basis-40 break-words text-lg font-bold">{{ list.name }}</h3>
+                <div class="flex shrink-0 items-center gap-2">
+                    {{ ui.badge(list.categories ~ (" categorie" if list.categories == 1 else " categorieën")) }}
+                    {% call ui.button(size="sm", href="/lists/" ~ list.id) %}Open{% endcall %}
+                    {% call ui.action("/lists/" ~ list.id, method="DELETE") %}
+                        {% call ui.button(size="sm", variant="secondary", attrs={"type": "submit"}) %}Verwijder{% endcall %}
+                    {% endcall %}
+                </div>
+            </div>
+        {% endcall %}
+    {% else %}
+        {{ ui.empty_state("Nog geen lijstjes.", emoji="📝", class="sm:col-span-2 lg:col-span-3 2xl:col-span-4") }}
+    {% endfor %}
+</div>
+{% endblock %}

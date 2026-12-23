@@ -1,0 +1,21 @@
+{#- Openbare pagina's voor bezoekers zonder huishouden -#}
+{% extends "layouts.base" %}
+{% import "components" as ui %}
+{% block body %}
+<div class="min-h-screen bg-screen">
+    <header class="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 lg:px-8">
+            <a href="/recipes/discover"><img src="/images/takkie-text-logo.png" alt="Takkie" class="h-auto w-16"></a>
+            {% if me is defined %}
+                {% call ui.button(size="sm", href="/", attrs={"class": "rounded-full"}) %}Naar Takkie{% endcall %}
+            {% else %}
+                {% call ui.button(size="sm", href="/login", attrs={"class": "rounded-full"}) %}Inloggen{% endcall %}
+            {% endif %}
+        </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}

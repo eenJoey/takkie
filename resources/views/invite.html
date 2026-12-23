@@ -1,0 +1,21 @@
+{% extends "layouts.guest" %}
+{% import "components" as ui %}
+{% block title %}Uitnodiging{% endblock %}
+{% block content %}
+<div class="rounded-3xl bg-card p-8 text-center shadow-soft">
+    <div class="mb-3 text-5xl">📬</div>
+    {% if not invited_to %}
+        <p class="text-muted-foreground">Uitnodiging niet gevonden of verlopen.</p>
+    {% else %}
+        <h1 class="mb-2 text-xl font-bold">Je bent uitgenodigd!</h1>
+        <p class="mb-6 text-muted-foreground">Doe mee aan <strong>{{ invited_to }}</strong>.</p>
+        {% if me is defined %}
+            {% call ui.action("/invite/" ~ code) %}
+                {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full", "data-turbo-submits-with": "Bezig…"}) %}Accepteren{% endcall %}
+            {% endcall %}
+        {% else %}
+            {% call ui.button(href="/login", attrs={"class": "w-full rounded-full"}) %}Eerst inloggen{% endcall %}
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

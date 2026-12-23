@@ -1,5 +1,7 @@
+import { notify, request } from './http';
+
 // Pushmeldingen in de browser (port van vinkie src/lib/push.ts).
-// De server krijgt alleen het abonnement; versturen gebeurt door `php artisan reminders:send`.
+// De server krijgt alleen het abonnement; versturen gebeurt door `takkie reminders:send`.
 
 export function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -67,8 +69,9 @@ export function timezone() {
 }
 
 /** Alpine-component voor de kaart "Meldingen" op /profiel. */
-export function takkieNotifications({ vapidPublicKey }) {
+export function takkieNotifications(settings) {
     return {
+        ...settings, // vapidPublicKey, enabled, times, onlyAssigned, max
         supported: pushSupported(),
         busy: false,
         deviceOn: false,
@@ -77,42 +80,61 @@ export function takkieNotifications({ vapidPublicKey }) {
             this.deviceOn = !!(await getExistingSubscription());
         },
 
-        timezone,
+        toggle() {
+            return this.run(async () => {
+                let subscription = null;
 
-        async toggle() {
-            this.busy = true;
-
-            try {
-                if (this.$wire.enabled) {
-                    await this.$wire.disable(timezone());
-                } else {
-                    const subscription = await subscribe(vapidPublicKey);
-                    await this.$wire.enable(subscription.toJSON(), contentEncoding(), timezone());
-                    this.deviceOn = true;
+                if (!this.enabled) {
+                    const created = await subscribe(this.vapidPublicKey);
+                    subscription = { ...created.toJSON(), content_encoding: contentEncoding() };
                 }
-            } catch (error) {
-                window.dispatchEvent(
-                    new CustomEvent('toast', {
-                        detail: { type: 'error', message: error?.message ?? 'Meldingen konden niet worden aangezet' },
-                    }),
-                );
-            } finally {
-                this.busy = false;
-            }
+
+                await this.persist(!this.enabled, subscription);
+                this.enabled = !this.enabled;
+                this.deviceOn = this.enabled || this.deviceOn;
+                notify('success', this.enabled ? 'Meldingen staan aan' : 'Meldingen staan uit');
+            });
         },
 
-        async turnOffDevice() {
-            this.busy = true;
+        save() {
+            return this.run(async () => {
+                await this.persist(this.enabled);
+                notify('success', 'Meldingsinstellingen opgeslagen');
+            });
+        },
 
-            try {
+        turnOffDevice() {
+            return this.run(async () => {
                 const subscription = await getExistingSubscription();
 
                 if (subscription) {
-                    await this.$wire.disableDevice(subscription.endpoint);
+                    await request('DELETE', '/profiel/meldingen/apparaat', { endpoint: subscription.endpoint });
                     await subscription.unsubscribe();
                 }
 
                 this.deviceOn = false;
+                notify('success', 'Dit apparaat ontvangt geen meldingen meer');
+            });
+        },
+
+        async persist(enabled, subscription = null) {
+            const { times } = await request('POST', '/profiel/meldingen', {
+                enabled,
+                times: this.times,
+                only_assigned: this.onlyAssigned,
+                timezone: timezone(),
+                subscription,
+            });
+            this.times = times;
+        },
+
+        async run(action) {
+            this.busy = true;
+
+            try {
+                await action();
+            } catch (error) {
+                notify('error', error?.message ?? 'Meldingen konden niet worden aangezet');
             } finally {
                 this.busy = false;
             }

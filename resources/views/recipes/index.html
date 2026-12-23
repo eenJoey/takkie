@@ -1,0 +1,41 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Receptenboek{% endblock %}
+{% block content %}
+{% call ui.page_header("Receptenboek", subtitle="Kies een recept of maak een nieuwe.") %}
+    {% call ui.button(variant="secondary", size="sm", href="/weekmenu") %}{{ ui.icon("calendar") }} Weekmenu{% endcall %}
+    {% call ui.button(variant="secondary", size="sm", href="/recipes/discover") %}Ontdekken{% endcall %}
+    {% call ui.button(size="sm", href="/recipes/create") %}{{ ui.icon("plus") }} Nieuw recept{% endcall %}
+{% endcall %}
+
+{% call ui.card(class="mb-4") %}
+    <form method="GET" action="/recipes" data-live-search>
+        {{ ui.input({"type": "search", "name": "q", "value": q, "placeholder": "Zoek recepten...", "aria-label": "Zoek recepten"}) }}
+    </form>
+{% endcall %}
+
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    {% for recipe in recipes %}
+        {% call ui.card(class="flex flex-col gap-3", id="recipe-" ~ recipe.slug) %}
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground">Recept</span>
+                {% if recipe.has_update %}<span class="rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">Nieuwe versie</span>{% endif %}
+                {% if recipe.is_copy %}<span class="rounded-full bg-accent/40 px-2.5 py-1 text-xs font-semibold text-foreground">Kopie</span>{% endif %}
+                {% if recipe.is_public %}<span class="rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-foreground">Openbaar</span>{% endif %}
+            </div>
+            <h3 class="break-words text-lg font-bold">{{ recipe.title }}</h3>
+            <div class="mt-auto flex items-center justify-between gap-2">
+                <span class="text-sm text-muted-foreground">{{ recipe["items"] }} items</span>
+                <div class="flex items-center gap-2">
+                    {{ ui.badge(recipe.open ~ " open") }}
+                    {% call ui.button(size="sm", href="/recipes/" ~ recipe.slug) %}Open{% endcall %}
+                </div>
+            </div>
+        {% endcall %}
+    {% else %}
+        {% call ui.empty_state("Nog geen recepten gevonden.", emoji="📖", class="sm:col-span-2 lg:col-span-3 2xl:col-span-4") %}
+            <p class="mt-2 text-sm"><a href="/recipes/discover" class="font-semibold underline hover:text-primary">Ontdek openbare recepten</a></p>
+        {% endcall %}
+    {% endfor %}
+</div>
+{% endblock %}

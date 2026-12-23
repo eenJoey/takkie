@@ -1,0 +1,64 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Weekmenu{% endblock %}
+{% block content %}
+{% call ui.page_header("Weekmenu", subtitle="Wat eten we deze week? Kies een recept of vul zelf iets in.") %}
+    {% call ui.button(size="sm", variant="secondary", href="/recipes") %}{{ ui.icon("book-open") }} Recepten{% endcall %}
+{% endcall %}
+
+<div class="mb-4 flex items-center justify-between gap-2">
+    <a href="/weekmenu?week={{ week - 1 }}" aria-label="Vorige week" class="flex size-9 items-center justify-center rounded-full bg-card shadow-card hover:bg-accent/30">{{ ui.icon("chevron-left") }}</a>
+    <div class="text-center">
+        <h2 class="text-lg font-bold">{{ title }}</h2>
+        {% if week != 0 %}<a href="/weekmenu" class="text-xs font-semibold text-link hover:underline">Naar deze week</a>{% endif %}
+    </div>
+    <a href="/weekmenu?week={{ week + 1 }}" aria-label="Volgende week" class="flex size-9 items-center justify-center rounded-full bg-card shadow-card hover:bg-accent/30">{{ ui.icon("chevron-right") }}</a>
+</div>
+
+<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {% for day in days %}
+        {% set url = "/weekmenu/" ~ day.date %}
+        {% call ui.card(class="flex flex-col gap-3 ring-2 ring-primary" if day.is_today else "flex flex-col gap-3", id="day-" ~ day.date) %}
+            <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-bold first-letter:uppercase">{{ day.name }}</h3>
+                <span class="text-sm text-muted-foreground">{{ day.label }}</span>
+            </div>
+
+            {% if day.meal %}
+                <div class="flex items-center gap-2 rounded-xl border border-item-border bg-item px-3 py-2.5">
+                    <span class="text-lg" aria-hidden="true">🍽️</span>
+                    {% if day.meal.slug %}
+                        <a href="/recipes/{{ day.meal.slug }}" class="min-w-0 flex-1 truncate font-semibold hover:underline">{{ day.meal.title }}</a>
+                    {% else %}
+                        <span class="min-w-0 flex-1 truncate font-semibold">{{ day.meal.title }}</span>
+                    {% endif %}
+                    {% call ui.action(url, method="DELETE") %}
+                        {% call ui.button(variant="danger-icon", attrs={"type": "submit"}) %}{{ ui.icon("x") }}<span class="sr-only">Leeg maken</span>{% endcall %}
+                    {% endcall %}
+                </div>
+            {% else %}
+                <div id="plan-{{ day.date }}" x-data="{ free: false }" class="space-y-2">
+                    <form method="POST" action="{{ url }}" x-show="! free">
+                        {{ csrf_field() }}
+                        {% call ui.select({
+                            "name": "recipe_id",
+                            "aria-label": "Gerecht voor " ~ day.name,
+                            "x-on:change": "if ($el.value === 'free') { free = true; $el.value = ''; $nextTick(() => $refs.text.focus()) } else if ($el.value) { $el.form.requestSubmit() }",
+                        }) %}
+                            <option value="">Kies een recept…</option>
+                            {% for recipe in recipes %}<option value="{{ recipe.id }}">{{ recipe.title }}</option>{% endfor %}
+                            <option value="free">✏️ Zelf invullen…</option>
+                        {% endcall %}
+                    </form>
+                    <form method="POST" action="{{ url }}" x-show="free" x-cloak class="flex gap-2">
+                        {{ csrf_field() }}
+                        {{ ui.input({"name": "title", "x-ref": "text", "required": true, "placeholder": "Bijv. friet halen", "aria-label": "Gerecht voor " ~ day.name, "maxlength": 255}) }}
+                        {% call ui.button(attrs={"type": "submit", "class": "min-w-11"}) %}{{ ui.icon("check") }}<span class="sr-only">Opslaan</span>{% endcall %}
+                        {% call ui.button(variant="secondary", attrs={"class": "min-w-11", "x-on:click": "free = false; $refs.text.value = ''"}) %}{{ ui.icon("x") }}<span class="sr-only">Annuleren</span>{% endcall %}
+                    </form>
+                </div>
+            {% endif %}
+        {% endcall %}
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "layouts.app" if in_app else "layouts.public" %}
+{% import "components" as ui %}
+{% block title %}{{ recipe.title }}{% endblock %}
+{% block meta %}<meta name="description" content="{{ description }}">{% endblock %}
+{% block content %}
+{% set base = "/recipes/" ~ recipe.slug %}
+{% set persons = "persoon" if people == 1 else "personen" %}
+<div{% if is_member %} data-poll="5000"{% endif %}>
+    {% call ui.page_header(recipe.title) %}
+        {% call ui.button(size="sm", variant="secondary", href="/recipes" if is_member else "/recipes/discover") %}{{ ui.icon("arrow-left") }} {{ "Terug" if is_member else "Ontdekken" }}{% endcall %}
+    {% endcall %}
+
+    {% if is_member and recipe.is_copy %}
+        <div class="mb-4 flex items-start gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm">
+            {{ ui.icon("lock", class="mt-0.5 text-muted-foreground") }}
+            <p>
+                <span class="font-semibold">Kopie van een openbaar recept</span> — alleen-lezen, afvinken kan wel.
+                {% if source and source.is_public %}
+                    <a href="/recipes/{{ source.slug }}" class="font-semibold underline hover:text-primary">Bekijk het origineel</a>
+                {% elif not source %}
+                    <span class="text-muted-foreground">Het originele recept is verwijderd; deze kopie blijft bewaard.</span>
+                {% else %}
+                    <span class="text-muted-foreground">Het originele recept is niet meer openbaar; deze kopie blijft bewaard.</span>
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+
+    {% if has_update %}
+        <div class="mb-4 flex flex-col gap-3 rounded-2xl border-2 border-primary bg-primary/10 px-4 py-3 text-sm sm:flex-row sm:items-center">
+            {{ ui.icon("bell", class="hidden size-5 sm:block") }}
+            <p class="flex-1">
+                <span class="font-semibold">Het originele recept is aangepast.</span>
+                Wil je de nieuwe versie overnemen? Je huidige kopie wordt dan vervangen.
+                <a href="/recipes/{{ source.slug }}" class="font-semibold text-link underline">Bekijk de nieuwe versie</a>
+            </p>
+            <div class="flex shrink-0 gap-2">
+                {% call ui.action(base ~ "/update/accept") %}{% call ui.button(size="sm", attrs={"type": "submit"}) %}Overnemen{% endcall %}{% endcall %}
+                {% call ui.action(base ~ "/update/dismiss") %}{% call ui.button(size="sm", variant="secondary", attrs={"type": "submit"}) %}Niet overnemen{% endcall %}{% endcall %}
+            </div>
+        </div>
+    {% endif %}
+
+    {% if existing_copy %}
+        <div class="mb-4">{% call ui.button(size="sm", variant="secondary", href="/recipes/" ~ existing_copy) %}{{ ui.icon("check") }} Staat al in je recepten{% endcall %}</div>
+    {% elif can_add %}
+        <div class="mb-4">
+            {% call ui.action(base ~ "/copy") %}{% call ui.button(size="sm", attrs={"type": "submit"}) %}{{ ui.icon("plus") }} Toevoegen aan mijn recepten{% endcall %}{% endcall %}
+        </div>
+    {% endif %}
+
+    {% if tags or recipe.is_public %}
+        <div class="-mt-2 mb-4 flex flex-wrap gap-2">
+            {% if recipe.is_public and is_member %}<span class="rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold">Openbaar</span>{% endif %}
+            {% for tag in tags %}
+                <a href="/recipes/discover?tag={{ tag.slug }}" class="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-accent/60">#{{ tag.name }}</a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="grid items-start gap-4 lg:grid-cols-2">
+        {% call ui.card() %}
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-bold">Boodschappenlijstje</h3>
+                {% if recipe.servings %}
+                    <form method="GET" action="{{ base }}" data-turbo-action="replace" class="flex items-center gap-1 rounded-full bg-secondary p-1" role="group" aria-label="Aantal personen">
+                        <button type="submit" name="personen" value="{{ people - 1 }}" {% if people <= 1 %}disabled{% endif %} aria-label="Minder personen"
+                            class="flex size-8 items-center justify-center rounded-full bg-card font-bold shadow-card disabled:opacity-40">−</button>
+                        <span class="min-w-24 text-center text-sm font-semibold tabular-nums" aria-live="polite">{{ people }} {{ persons }}</span>
+                        <button type="submit" name="personen" value="{{ people + 1 }}" {% if people >= 50 %}disabled{% endif %} aria-label="Meer personen"
+                            class="flex size-8 items-center justify-center rounded-full bg-card font-bold shadow-card disabled:opacity-40">+</button>
+                    </form>
+                {% endif %}
+            </div>
+            {% if recipe.servings and people != recipe.servings %}
+                <p class="-mt-1 mb-3 text-xs text-muted-foreground">
+                    Omgerekend van {{ recipe.servings }} naar {{ people }} {{ persons }}.
+                    <a href="{{ base }}" data-turbo-action="replace" class="font-semibold text-link hover:underline">Terug naar origineel</a>
+                </p>
+            {% endif %}
+            <div class="flex flex-col gap-2">
+                {% for item in ingredients %}
+                    <div id="ingredient-{{ item.id }}" class="flex items-center gap-2.5 rounded-xl border border-item-border bg-item px-3 py-2.5">
+                        {% if is_member %}
+                            {% call ui.action(base ~ "/items/" ~ item.id ~ "/toggle") %}{{ ui.check(item.done) }}{% endcall %}
+                        {% else %}
+                            <span class="size-2 shrink-0 rounded-full bg-primary"></span>
+                        {% endif %}
+                        <span class="flex-1 break-words text-[15px] {{ "text-muted-foreground line-through" if item.done }}">{{ item.text }}</span>
+                    </div>
+                {% else %}
+                    <p class="py-4 text-center text-sm text-muted-foreground">Nog geen items toegevoegd.</p>
+                {% endfor %}
+            </div>
+        {% endcall %}
+
+        {% call ui.card() %}
+            <h3 class="mb-3 text-base font-bold">Instructies</h3>
+            <div class="text-[15px] leading-relaxed">
+                {% if recipe.instructions %}<div class="whitespace-pre-line break-words">{{ recipe.instructions }}</div>
+                {% else %}<span class="text-muted-foreground">Nog geen instructies toegevoegd.</span>{% endif %}
+            </div>
+        {% endcall %}
+    </div>
+
+    {% if is_member %}
+        <div class="mt-4 flex justify-end gap-2">
+            {% if recipe.is_copy %}
+                {% call ui.action(base, method="DELETE", confirm="Deze kopie uit je recepten verwijderen?") %}
+                    {% call ui.button(size="sm", variant="outline", attrs={"type": "submit"}) %}{{ ui.icon("trash") }} Verwijderen{% endcall %}
+                {% endcall %}
+            {% elif in_app %}
+                {% call ui.button(size="sm", href=base ~ "/edit") %}{{ ui.icon("pencil") }} Bewerken{% endcall %}
+            {% endif %}
+            {% call ui.action(base ~ "/reset") %}{% call ui.button(size="sm", variant="secondary", attrs={"type": "submit"}) %}Reset lijst{% endcall %}{% endcall %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

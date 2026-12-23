@@ -1,13 +1,16 @@
 @import 'tailwindcss';
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../views/**/*.html';
 
 /*
  * Takkie — één set design-tokens (zie MIGRATIE-PLAN.md, sectie h).
  * Basis: de semantische tokens van vinkie (src/styles.css, "soft rose & cream, inspired by Takkie"),
  * aangevuld met de takkie-specifieke tokens (checklist-regels, categoriekleuren).
- * Kleurstellingen: elke gebruiker kiest er zelf één in het profiel (App\Enums\Theme → <html data-theme>).
+ * Kleurstellingen: elke gebruiker kiest er zelf één in het profiel (models::Theme → <html data-theme>).
  * Licht en donker zijn gewoon losse kleurstellingen; er is geen aparte dark mode.
  * Standaard (:root) is de takkie-kleurstelling.
  */
@@ -508,4 +511,8 @@
     .bg-screen {
         background-image: linear-gradient(135deg, var(--background) 0%, var(--screen-end) 100%);
     }
+}
+
+.turbo-progress-bar {
+    background: var(--primary);
 }

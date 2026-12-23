@@ -1,0 +1,72 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ list.name }}{% endblock %}
+{% block content %}
+{% set dots = {"pink": "bg-cat-pink", "mint": "bg-cat-mint", "sky": "bg-cat-sky", "lavender": "bg-cat-lavender", "peach": "bg-cat-peach", "sun": "bg-cat-sun"} %}
+{% set base = "/lists/" ~ list.id %}
+<div data-poll="3000">
+    {% call ui.page_header(list.name, subtitle="Checklist") %}
+        {% call ui.button(size="sm", variant="secondary", href="/lijstjes") %}{{ ui.icon("arrow-left") }} Terug{% endcall %}
+    {% endcall %}
+
+    <div class="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {% for category in categories %}
+            {% call ui.card(id="category-" ~ category.id) %}
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="size-3 shrink-0 rounded-full {{ dots[category.color] }}"></span>
+                        <h2 class="truncate text-lg font-bold">{{ category.name }}</h2>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        {{ ui.badge(category.open ~ " open") }}
+                        {% call ui.action(base ~ "/categories/" ~ category.id, method="DELETE") %}
+                            {% call ui.button(variant="danger-icon", attrs={"type": "submit"}) %}{{ ui.icon("trash") }}<span class="sr-only">Categorie verwijderen</span>{% endcall %}
+                        {% endcall %}
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    {% for item in category["items"] %}
+                        <div id="item-{{ item.id }}" class="flex items-center gap-2.5 rounded-xl border bg-item px-3 py-2.5 transition {{ "border-primary ring-2 ring-primary/30" if item.just_now else "border-item-border" }}">
+                            {% call ui.action(base ~ "/items/" ~ item.id ~ "/toggle") %}{{ ui.check(item.done) }}{% endcall %}
+                            <span class="flex-1 break-words text-[15px] {{ "text-muted-foreground line-through" if item.done }}">{{ item.title }}</span>
+                            {% if item.completer %}
+                                <span class="flex shrink-0 items-center gap-1" title="Afgevinkt door {{ item.completer.name }}">
+                                    {% if item.just_now %}<span class="text-xs font-semibold text-link">net</span>{% endif %}
+                                    {{ ui.avatar(item.completer, class="size-6 text-[10px]") }}
+                                    <span class="sr-only">Afgevinkt door {{ item.completer.name }}</span>
+                                </span>
+                            {% endif %}
+                            {% call ui.action(base ~ "/items/" ~ item.id, method="DELETE") %}
+                                {% call ui.button(variant="danger-icon", attrs={"type": "submit"}) %}{{ ui.icon("trash") }}<span class="sr-only">Item verwijderen</span>{% endcall %}
+                            {% endcall %}
+                        </div>
+                    {% endfor %}
+
+                    <div id="add-item-{{ category.id }}" x-data="{ open: false }">
+                        <form x-show="open" x-cloak method="POST" action="{{ base }}/categories/{{ category.id }}/items" class="flex gap-2">
+                            {{ csrf_field() }}
+                            {{ ui.input({"id": "new-item-" ~ category.id, "name": "text", "x-ref": "text", "placeholder": "Bijv. melk, brood, kaas", "aria-label": "Nieuw item", "maxlength": 2000, "autocomplete": "off"}) }}
+                            {% call ui.button(attrs={"type": "submit", "class": "min-w-11"}) %}{{ ui.icon("plus", class="size-5") }}<span class="sr-only">Item toevoegen</span>{% endcall %}
+                        </form>
+                        {% call ui.button(variant="ghost-dashed", attrs={"x-show": "! open", "x-on:click": "$dispatch('list-form'); open = true; $nextTick(() => $refs.text.focus())", "x-on:list-form.window": "open = false"}) %}{{ ui.icon("plus") }} Item toevoegen{% endcall %}
+                    </div>
+                </div>
+            {% endcall %}
+        {% endfor %}
+
+        <div id="add-category" class="md:col-span-2" x-data="{ open: false }">
+            <div x-show="open" x-cloak>
+                {% call ui.card() %}
+                    <form method="POST" action="{{ base }}/categories" class="flex gap-2" x-on:turbo:submit-end="if ($event.detail.success) open = false">
+                        {{ csrf_field() }}
+                        {{ ui.input({"id": "new-category", "name": "name", "x-ref": "name", "placeholder": "Naam categorie...", "aria-label": "Naam categorie", "maxlength": 255, "autocomplete": "off"}) }}
+                        {% call ui.button(attrs={"type": "submit", "class": "min-w-11"}) %}{{ ui.icon("plus", class="size-5") }}<span class="sr-only">Categorie toevoegen</span>{% endcall %}
+                    </form>
+                {% endcall %}
+            </div>
+            {% call ui.button(variant="ghost-dashed", size="lg", attrs={"x-show": "! open", "x-on:click": "open = true; $nextTick(() => $refs.name.focus())"}) %}{{ ui.icon("plus", class="size-5") }} Nieuwe categorie{% endcall %}
+        </div>
+    </div>
+</div>
+{% endblock %}

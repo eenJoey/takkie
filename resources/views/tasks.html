@@ -1,0 +1,141 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Taken{% endblock %}
+{% block content %}
+{{ ui.page_header("Taken") }}
+
+{% set empty = {"id": "", "title": "", "description": "", "points": 10, "hero_class": "", "due_date": today, "recurrence_type": "once", "recurrence_interval": 1, "assigned_to": ""} %}
+{% set typed = {
+    "id": old("task_id", ""),
+    "title": old("title", ""),
+    "description": old("description", ""),
+    "points": old("points", 10),
+    "hero_class": old("hero_class", ""),
+    "due_date": old("due_date", today),
+    "recurrence_type": old("recurrence_type", "once"),
+    "recurrence_interval": old("recurrence_interval", 1),
+    "assigned_to": old("assigned_to", ""),
+} %}
+<div id="task-board" class="space-y-6" x-data="taskBoard({{ empty|js }}, {{ (typed if errors else empty)|js }})">
+    <div class="flex items-center justify-between gap-3">
+        <p class="text-sm text-muted-foreground">Vink af en verdien punten ✨</p>
+        {% call ui.button(attrs={"class": "rounded-full shadow-card", "x-on:click": "openForm()"}) %}{{ ui.icon("plus") }} Nieuw{% endcall %}
+    </div>
+
+    {% if not groups %}
+        {{ ui.empty_state("Nog geen taken", emoji="🌿", description="Voeg je eerste taak toe om te beginnen.") }}
+    {% else %}
+        <div class="space-y-8">
+            {% for group in groups %}
+                <section>
+                    <h2 class="mb-3 flex items-center gap-2 text-lg font-bold">
+                        <span>{{ group.emoji }}</span> {{ group.label }}
+                        <span class="text-sm font-semibold text-muted-foreground">({{ group["items"]|length }})</span>
+                    </h2>
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {% for task in group["items"] %}
+                            <div id="task-{{ task.id }}" class="flex gap-3 rounded-2xl bg-card p-4 shadow-card {{ "ring-2 ring-destructive/40" if task.overdue }}">
+                                {% call ui.action("/taken/" ~ task.id ~ "/complete") %}
+                                    <button type="submit" aria-label="Afvinken" class="group flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-border transition hover:border-success hover:bg-success/10">
+                                        {{ ui.icon("check", class="size-5 text-transparent group-hover:text-success") }}
+                                    </button>
+                                {% endcall %}
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <h3 class="font-bold leading-tight break-words">{{ task.title }}</h3>
+                                        {{ ui.points(task.points) }}
+                                    </div>
+                                    {% if task.description %}<p class="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{{ task.description }}</p>{% endif %}
+                                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                        {% if task.due_label %}
+                                            <span class="{{ "font-semibold text-destructive" if task.overdue }}">{{ "Te laat: " if task.overdue }}{{ task.due_label }}</span>
+                                            <span>•</span>
+                                        {% endif %}
+                                        <span>{{ task.recurrence_label }}</span>
+                                        {% if task.class %}
+                                            <span>•</span>
+                                            <span title="Klasse">{{ task.class.emoji }} {{ task.class.label }}</span>
+                                        {% endif %}
+                                        <span>•</span>
+                                        <span class="inline-flex items-center gap-1">{{ ui.icon("user", class="size-3") }} {{ task.assignee or "Iedereen" }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <button type="button" x-on:click="openForm({{ task.form|js }})" class="p-1 text-muted-foreground hover:text-primary" aria-label="Aanpassen">{{ ui.icon("pencil") }}</button>
+                                    {% call ui.action("/taken/" ~ task.id, method="DELETE") %}
+                                        <button type="submit" class="p-1 text-muted-foreground hover:text-destructive" aria-label="Verwijderen">{{ ui.icon("trash") }}</button>
+                                    {% endcall %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% call ui.dialog("task-form", "Nieuwe taak", title_js="task.id ? 'Taak aanpassen' : 'Nieuwe taak'", open=errors) %}
+        <form method="POST" :action="task.id ? `/taken/${task.id}` : '/taken'" class="space-y-3">
+            {{ csrf_field() }}
+            <input type="hidden" name="_method" :value="task.id ? 'PUT' : 'POST'">
+            <input type="hidden" name="task_id" :value="task.id">
+            <div>
+                {{ ui.label("Titel", for="task-title") }}
+                {{ ui.input({"id": "task-title", "name": "title", "x-model": "task.title", "x-on:blur": "suggestClass()", "required": true, "maxlength": 120}) }}
+                {{ ui.field_error(error("title")) }}
+            </div>
+            <div>
+                {{ ui.label("Beschrijving (optioneel)", for="task-description") }}
+                {{ ui.textarea(attrs={"id": "task-description", "name": "description", "x-model": "task.description", "maxlength": 2000}) }}
+                {{ ui.field_error(error("description")) }}
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+            <div>
+                {{ ui.label("Punten", for="task-points") }}
+                {{ ui.input({"id": "task-points", "name": "points", "x-model": "task.points", "type": "number", "min": 0, "max": 100000, "required": true}) }}
+                {{ ui.field_error(error("points")) }}
+            </div>
+            <div>
+                {{ ui.label("Datum", for="task-date") }}
+                {{ ui.input({"id": "task-date", "name": "due_date", "x-model": "task.due_date", "type": "date", "required": true}) }}
+                {{ ui.field_error(error("due_date")) }}
+            </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    {{ ui.label("Herhaling", for="task-recurrence") }}
+                    {% call ui.select({"id": "task-recurrence", "name": "recurrence_type", "x-model": "task.recurrence_type"}) %}
+                        <option value="once">Eenmalig</option>
+                        <option value="daily">Dagelijks</option>
+                        <option value="weekly">Wekelijks</option>
+                        <option value="monthly">Maandelijks</option>
+                    {% endcall %}
+                </div>
+                <div x-show="task.recurrence_type !== 'once'" x-cloak>
+                    <label for="task-interval" class="mb-1.5 block text-sm font-semibold">Elke X <span x-text="{ daily: 'dagen', weekly: 'weken', monthly: 'maanden' }[task.recurrence_type]"></span></label>
+                    {{ ui.input({"id": "task-interval", "name": "recurrence_interval", "x-model": "task.recurrence_interval", "type": "number", "min": 1, "max": 365}) }}
+                    {{ ui.field_error(error("recurrence_interval")) }}
+                </div>
+            </div>
+            <div>
+                {{ ui.label("Klasse", for="task-class") }}
+                {% call ui.select({"id": "task-class", "name": "hero_class", "x-model": "task.hero_class", "x-on:change": "classChosen = true"}) %}
+                    <option value="">Geen klasse (geen XP)</option>
+                    {% for class in classes %}<option value="{{ class.value }}">{{ class.emoji }} {{ class.label }}</option>{% endfor %}
+                {% endcall %}
+                <p class="mt-1 text-xs text-muted-foreground">Afvinken levert XP op in deze klasse van je held.</p>
+                {{ ui.field_error(error("hero_class")) }}
+            </div>
+            <div>
+                {{ ui.label("Toegewezen aan", for="task-assignee") }}
+                {% call ui.select({"id": "task-assignee", "name": "assigned_to", "x-model": "task.assigned_to"}) %}
+                    <option value="">Iedereen</option>
+                    {% for member in members %}<option value="{{ member.id }}">{{ member.name }}</option>{% endfor %}
+                {% endcall %}
+                {{ ui.field_error(error("assigned_to")) }}
+            </div>
+            {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full"}) %}<span x-text="task.id ? 'Wijzigingen opslaan' : 'Taak aanmaken'"></span>{% endcall %}
+        </form>
+    {% endcall %}
+</div>
+{% endblock %}

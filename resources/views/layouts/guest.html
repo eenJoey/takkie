@@ -1,0 +1,12 @@
+{#- Inlogschermen: kaart op een gradient, altijd in de standaardkleuren -#}
+{% extends "layouts.base" %}
+{% import "components" as ui %}
+{% block theme %}takkie-light{% endblock %}
+{% block theme_color %}#f0bcd0{% endblock %}
+{% block body %}
+<div class="flex min-h-screen items-center justify-center bg-linear-to-br from-background via-secondary/40 to-accent/30 px-4 py-12">
+    <div class="w-full {% block width %}max-w-md{% endblock %}">
+        {% block content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

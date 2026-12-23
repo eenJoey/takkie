@@ -1,0 +1,130 @@
+{% extends "layouts.base" %}
+{% import "components" as ui %}
+{% macro switcher(id, household, households) %}
+<div id="{{ id }}" x-data="{ open: false }" class="relative" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
+    <button type="button" x-on:click="open = ! open" :aria-expanded="open"
+        class="flex w-full items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-semibold transition hover:bg-accent/40">
+        <span class="truncate">{{ household.name }}</span>
+        {{ ui.icon("chevron-down", class="opacity-60") }}
+    </button>
+    <div x-show="open" x-cloak x-transition.opacity.duration.100ms
+        class="absolute left-0 z-50 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-soft">
+        {% for item in households %}
+            {% call ui.action("/household/switch") %}
+                <button type="submit" name="household_id" value="{{ item.id }}" x-on:click="open = false"
+                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-secondary">
+                    <span class="flex-1 truncate">{{ item.name }}</span>
+                    {% if item.id == household.id %}{{ ui.icon("check", class="text-primary") }}{% endif %}
+                </button>
+            {% endcall %}
+        {% endfor %}
+        <div class="my-1 h-px bg-border"></div>
+        <a href="/household" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-secondary">
+            {{ ui.icon("plus") }}
+            Beheren / nieuw
+        </a>
+    </div>
+</div>
+{% endmacro %}
+{% block body %}
+{% set bottom_nav = nav|selectattr("bottom")|list %}
+{#- Feestje bij een level-up of prestige -#}
+<div
+    id="hero-celebration"
+    x-data="{ show: false, data: {} }"
+    x-on:hero-level-up.window="data = $event.detail; show = true"
+    x-on:keydown.escape.window="show = false"
+    x-show="show"
+    x-cloak
+    x-transition.opacity.duration.200ms
+    class="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+    x-on:click.self="show = false"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="hero-celebration-heading"
+    data-turbo-permanent
+>
+    <div x-show="show" x-transition.scale.90 class="w-full max-w-sm rounded-3xl bg-card p-8 text-center shadow-card">
+        <div class="mx-auto flex size-24 items-center justify-center rounded-full bg-primary/15 text-6xl"
+            :class="data.big && 'ring-4 ring-warning/60'">
+            <span x-text="data.emoji"></span>
+        </div>
+        <p class="mt-4 text-xs font-bold uppercase tracking-wider text-primary" x-text="data.big ? 'Wauw!' : 'Level omhoog!'"></p>
+        <h2 id="hero-celebration-heading" class="mt-1 text-2xl font-extrabold" x-text="data.heading"></h2>
+        <p class="mt-2 text-sm text-muted-foreground" x-text="data.text"></p>
+        <div class="mt-6 flex justify-center gap-2">
+            {% call ui.button(variant="outline", href="/held", attrs={"class": "rounded-full", "x-on:click": "show = false"}) %}Mijn held{% endcall %}
+            {% call ui.button(attrs={"class": "rounded-full", "x-on:click": "show = false"}) %}Top!{% endcall %}
+        </div>
+    </div>
+</div>
+
+<div class="flex min-h-screen bg-screen">
+    <aside class="hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+        <div class="p-6">
+            <a href="/"><img src="/images/takkie-text-logo.png" alt="Takkie" class="h-auto w-24"></a>
+        </div>
+        <div class="px-4 pb-4">{{ switcher("switcher-sidebar", household, households) }}</div>
+        <nav class="flex-1 space-y-1 px-3">
+            {% for item in nav %}
+                <a href="{{ item.path }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" if item.active else "text-sidebar-foreground hover:bg-sidebar-accent" }}">
+                    {{ ui.icon(item.icon, class="size-5") }}
+                    {{ item.label }}
+                </a>
+            {% endfor %}
+        </nav>
+        <div class="border-t border-sidebar-border p-4">
+            {% call ui.action("/logout") %}
+                <button type="submit" class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-sidebar-accent">
+                    {{ ui.icon("log-out") }}
+                    Uitloggen
+                </button>
+            {% endcall %}
+        </div>
+    </aside>
+
+    <div class="flex min-w-0 flex-1 flex-col">
+        <header class="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 lg:px-8">
+                <a href="/" class="lg:hidden"><img src="/images/takkie-text-logo.png" alt="Takkie" class="h-auto w-16"></a>
+                <div class="min-w-0 max-w-[200px] flex-1 lg:hidden">{{ switcher("switcher-header", household, households) }}</div>
+                <h2 class="hidden min-w-0 flex-1 truncate text-lg font-bold lg:block">{{ household.name }}</h2>
+                {% set streak_unit = "dag" if streak == 1 else "dagen" %}
+                <div class="flex shrink-0 items-center gap-1.5">
+                    {% if streak > 0 %}
+                        <div class="flex items-center gap-1 rounded-full bg-card px-3 py-1.5 font-bold shadow-card" title="{{ streak }} {{ streak_unit }} op rij een taak gedaan">
+                            <span aria-hidden="true">🔥</span>
+                            <span class="tabular-nums">{{ streak }}</span>
+                            <span class="sr-only">{{ streak_unit }} op rij</span>
+                        </div>
+                    {% endif %}
+                    <div class="flex items-center gap-1.5 rounded-full bg-gradient-warm px-3.5 py-1.5 font-bold text-primary-foreground shadow-card" title="Jouw punten">
+                        {{ ui.icon("sparkles") }}
+                        <span class="tabular-nums">{{ points }}</span>
+                        <span class="sr-only">punten</span>
+                    </div>
+                </div>
+                <a href="/profiel" aria-label="Profiel" class="flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 pl-1 transition hover:bg-accent/30 sm:pr-3">
+                    {{ ui.avatar(me, class="size-9 text-sm") }}
+                    <span class="hidden max-w-[140px] truncate text-sm font-semibold sm:block">{{ me.name }}</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 lg:px-8 lg:pb-10 xl:px-10">
+            {% block content %}{% endblock %}
+        </main>
+
+        <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+            <div class="grid" style="grid-template-columns: repeat({{ bottom_nav|length }}, minmax(0, 1fr))">
+                {% for item in bottom_nav %}
+                    <a href="{{ item.path }}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold {{ "text-link" if item.active else "text-muted-foreground" }}">
+                        {{ ui.icon(item.icon, class="size-5 text-primary" if item.active else "size-5") }}
+                        {{ item.label }}
+                    </a>
+                {% endfor %}
+            </div>
+        </nav>
+    </div>
+</div>
+{% endblock %}

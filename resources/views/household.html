@@ -1,0 +1,85 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Huishouden{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="truncate text-2xl font-extrabold">{{ household.name }}</h1>
+            <p class="text-sm text-muted-foreground">{{ members|length }} {{ "lid" if members|length == 1 else "leden" }}</p>
+        </div>
+        {% call ui.button(variant="outline", attrs={"class": "shrink-0 rounded-full", "x-data": true, "x-on:click": "$dispatch('open-dialog', 'new-household')"}) %}{{ ui.icon("plus") }} Nieuw huishouden{% endcall %}
+    </div>
+
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+        <section>
+            <h2 class="mb-3 text-lg font-bold">Leden</h2>
+            <div class="divide-y divide-border rounded-2xl bg-card shadow-card">
+                {% for member in members %}
+                    <div class="flex items-center gap-3 px-4 py-3">
+                        {{ ui.avatar(member.user) }}
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-semibold">
+                                {{ member.user.name }}
+                                {% if member.user.id == me.id %}<span class="text-xs text-muted-foreground">(jij)</span>{% endif %}
+                            </p>
+                            <p class="truncate text-xs text-muted-foreground">{{ member.email }}</p>
+                        </div>
+                        {% if member.streak > 0 %}<span class="shrink-0 text-sm font-bold" title="{{ member.streak }} dagen op rij">🔥 {{ member.streak }}</span>{% endif %}
+                        {% if member.is_owner %}{{ ui.icon("crown", class="text-warning") }}<span class="sr-only">Eigenaar</span>{% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        {% if is_owner %}
+            <section>
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-lg font-bold">Uitnodigingen</h2>
+                    {% call ui.action("/household/invites") %}
+                        {% call ui.button(size="sm", attrs={"type": "submit", "class": "rounded-full"}) %}{{ ui.icon("user-plus") }} Nieuwe link{% endcall %}
+                    {% endcall %}
+                </div>
+
+                {% if not invites %}
+                    <p class="text-sm text-muted-foreground">Nog geen openstaande uitnodigingen.</p>
+                {% else %}
+                    <div class="space-y-2">
+                        {% for invite in invites %}
+                            <div id="invite-{{ invite.id }}" class="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-card">
+                                <code class="min-w-0 flex-1 truncate rounded-lg bg-muted px-2 py-1.5 text-xs">{{ invite.url }}</code>
+                                {{ ui.copy_button(invite.url, "Link kopiëren", "Link gekopieerd!", failed="Kopiëren lukte niet. Selecteer de link en kopieer hem zelf.", icon_only=true) }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="/household/invites" class="mt-4">
+                    {{ csrf_field() }}
+                    <div class="flex gap-2">
+                        {{ ui.input({"type": "email", "name": "email", "value": old("email"), "placeholder": "email@voorbeeld.nl", "aria-label": "E-mailadres", "required": true}) }}
+                        {% call ui.button(attrs={"type": "submit", "class": "rounded-full"}) %}Uitnodigen{% endcall %}
+                    </div>
+                    {{ ui.field_error(error("email")) }}
+                </form>
+            </section>
+        {% else %}
+            {% call ui.action("/household/leave", confirm="Weet je zeker dat je dit huishouden wilt verlaten?", class="") %}
+                {% call ui.button(variant="outline", attrs={"type": "submit", "class": "rounded-full"}) %}{{ ui.icon("log-out") }} Huishouden verlaten{% endcall %}
+            {% endcall %}
+        {% endif %}
+    </div>
+
+    {% call ui.dialog("new-household", "Nieuw huishouden", open=error("name")) %}
+        <form method="POST" action="/household" class="space-y-3">
+            {{ csrf_field() }}
+            <div>
+                {{ ui.label("Naam", for="new-household-name") }}
+                {{ ui.input({"id": "new-household-name", "name": "name", "value": old("name"), "required": true, "maxlength": 255}) }}
+                {{ ui.field_error(error("name")) }}
+            </div>
+            {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full", "data-turbo-submits-with": "Bezig…"}) %}Aanmaken{% endcall %}
+        </form>
+    {% endcall %}
+</div>
+{% endblock %}

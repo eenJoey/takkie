@@ -1,0 +1,101 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ "Recept bewerken" if recipe else "Nieuw recept" }}{% endblock %}
+{% block content %}
+{% set back = "/recipes/" ~ recipe.slug if recipe else "/recipes" %}
+{% set values = {
+    "title": old("title", form.title),
+    "servings": old("servings", form.servings),
+    "instructions": old("instructions", form.instructions),
+    "tags": old("tags", form.tags),
+    "items": old("items", form["items"] if not errors else []),
+} %}
+<div id="recipe-form" x-data="recipeForm({{ values|js }}, {{ "false" if recipe else "true" }})">
+    {% call ui.page_header("Recept bewerken" if recipe else "Nieuw recept", subtitle=recipe.title if recipe else "Maak een recept met lijstje en instructies.") %}
+        {% call ui.button(size="sm", variant="secondary", href=back) %}{{ ui.icon("arrow-left") }} Terug{% endcall %}
+    {% endcall %}
+
+    {% if not recipe %}
+        {% call ui.card(class="mb-4") %}
+            <form class="space-y-2" x-on:submit.prevent="importUrl()" data-turbo="false">
+                {{ ui.label("Recept uit een link", for="import-url") }}
+                <div class="flex gap-2">
+                    {{ ui.input({"id": "import-url", "type": "url", "x-model": "url", "required": true, "placeholder": "https://www.ah.nl/allerhande/recept/…", "maxlength": 2000}) }}
+                    {% call ui.button(attrs={"type": "submit", "class": "shrink-0", ":disabled": "busy"}) %}{{ ui.icon("link") }}<span x-text="busy ? 'Bezig…' : 'Ophalen'">Ophalen</span>{% endcall %}
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    Werkt op de meeste receptensites. Blokkeert een site dat (zoals AH)?
+                    <a href="/recipes/naar-takkie" class="font-semibold text-link hover:underline">Gebruik Naar Takkie</a>.
+                </p>
+            </form>
+        {% endcall %}
+    {% endif %}
+
+    <form method="POST" action="{{ back }}" x-on:submit="addItem()">
+        {{ csrf_field() }}
+        {% if recipe %}<input type="hidden" name="_method" value="PUT">{% endif %}
+        <div class="grid gap-4 lg:grid-cols-2">
+            {% call ui.card(class="space-y-4") %}
+                <div>
+                    {{ ui.label("Naam", for="title") }}
+                    {{ ui.input({"id": "title", "name": "title", "x-model": "title", "required": true, "maxlength": 255}) }}
+                    {{ ui.field_error(error("title")) }}
+                </div>
+
+                <div>
+                    {{ ui.label("Aantal personen", for="servings") }}
+                    {{ ui.input({"id": "servings", "type": "number", "name": "servings", "inputmode": "numeric", "min": 1, "max": 50, "x-model": "servings", "placeholder": "bijv. 4", "class": "max-w-32"}) }}
+                    {{ ui.field_error(error("servings")) }}
+                    <p class="mt-1 text-xs text-muted-foreground">Voor hoeveel personen de hoeveelheden zijn. Dan kun je het recept omrekenen.</p>
+                </div>
+
+                <div>
+                    {{ ui.label("Boodschappenlijstje", for="items") }}
+                    <div class="flex gap-2">
+                        {{ ui.input({"id": "items", "x-model": "newItem", "x-on:keydown.enter.prevent": "addItem()", "placeholder": "Voeg een item toe...", "maxlength": 255}) }}
+                        {% call ui.button(attrs={"class": "min-w-11", "x-on:click": "addItem()"}) %}{{ ui.icon("plus", class="size-5") }}<span class="sr-only">Item toevoegen</span>{% endcall %}
+                    </div>
+                    {{ ui.field_error(error("items")) }}
+                    <div id="recipe-items-{{ recipe.slug if recipe else "new" }}" data-turbo-permanent class="mt-3 flex flex-col gap-2">
+                        <template x-for="(item, index) in items" :key="item.id">
+                            <div class="flex items-center gap-2.5 rounded-xl border border-item-border bg-item px-3 py-2.5">
+                                <input type="hidden" name="items[]" :value="item.text">
+                                <span class="flex-1 break-words text-[15px]" x-text="item.text"></span>
+                                {% call ui.button(variant="danger-icon", attrs={"x-on:click": "items.splice(index, 1)"}) %}{{ ui.icon("trash") }}<span class="sr-only">Item verwijderen</span>{% endcall %}
+                            </div>
+                        </template>
+                        <p x-show="! items.length" class="py-4 text-center text-sm text-muted-foreground">Nog geen items toegevoegd.</p>
+                    </div>
+                </div>
+            {% endcall %}
+
+            {% call ui.card(class="space-y-4") %}
+                <div>
+                    {{ ui.label("Instructies", for="instructions") }}
+                    {{ ui.textarea(attrs={"id": "instructions", "name": "instructions", "x-model": "instructions", "rows": 8, "maxlength": 20000, "placeholder": "Stap-voor-stap uitleg..."}) }}
+                    {{ ui.field_error(error("instructions")) }}
+                </div>
+
+                <div>
+                    {{ ui.label("Tags", for="tags") }}
+                    {{ ui.input({"id": "tags", "name": "tags", "x-model": "tags", "placeholder": "bijv. vegetarisch, pasta, snel", "maxlength": 500}) }}
+                    {{ ui.field_error(error("tags")) }}
+                    <p class="mt-1 text-xs text-muted-foreground">Scheid tags met een komma. Ze helpen bij het zoeken.</p>
+                </div>
+
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/50 p-3">
+                    <input type="checkbox" name="is_public" value="1" class="mt-1 size-4 accent-primary" {% if (old("is_public") if errors else form.is_public) %}checked{% endif %}>
+                    <span>
+                        <span class="block text-sm font-semibold">Openbaar recept</span>
+                        <span class="block text-xs text-muted-foreground">Iedereen kan dit recept vinden en bekijken via Ontdekken. Alleen jouw huishouden kan het bewerken.</span>
+                    </span>
+                </label>
+            {% endcall %}
+        </div>
+
+        <div class="mt-4 flex justify-end">
+            {% call ui.button(attrs={"type": "submit"}) %}Opslaan{% endcall %}
+        </div>
+    </form>
+</div>
+{% endblock %}

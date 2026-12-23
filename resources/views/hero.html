@@ -1,0 +1,124 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Mijn held{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    {{ ui.page_header("Mijn held", subtitle="Taken afvinken en koken levert XP op in je klassen.") }}
+
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+        <section class="flex items-center gap-4 rounded-3xl bg-card p-6 shadow-card lg:col-span-2">
+            {{ ui.avatar(me, class="size-16 text-xl") }}
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-lg font-extrabold">{{ me.name }}</p>
+                <p class="truncate text-sm text-muted-foreground">
+                    {% if best %}{{ best.rank.emoji if best.rank else best.emoji }} {{ best.full_title }}
+                    {% else %}Nog een beginnende held. Vink een taak met een klasse af!{% endif %}
+                </p>
+            </div>
+            <div class="shrink-0 text-center">
+                <p class="text-3xl font-extrabold tabular-nums text-primary">{{ level }}</p>
+                <p class="text-xs font-semibold text-muted-foreground">held-level</p>
+            </div>
+        </section>
+
+        <section class="space-y-3 rounded-3xl bg-card p-6 shadow-card">
+            <h2 class="font-bold">🍳 Ik heb gekookt</h2>
+            {% if cooked_today %}
+                <p class="text-sm text-muted-foreground">Vandaag al gekookt. Morgen weer Chef-XP!</p>
+            {% else %}
+                <form method="POST" action="/held/koken" class="space-y-3">
+                    {{ csrf_field() }}
+                    {% call ui.select({"name": "recipe_id", "aria-label": "Wat heb je gekookt?"}) %}
+                        <option value="">Iets anders (+10 XP)</option>
+                        {% for recipe in recipes %}<option value="{{ recipe.id }}" {% if menu and menu.recipe_id == recipe.id %}selected{% endif %}>{{ recipe.title }}</option>{% endfor %}
+                    {% endcall %}
+                    <p class="text-xs text-muted-foreground">
+                        Recept van het weekmenu +15 XP · voor het eerst gekookt +20 XP.
+                        {% if menu %}Vandaag op het menu: {{ menu.title }}.{% endif %}
+                    </p>
+                    {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full", "data-turbo-submits-with": "Bezig…"}) %}Ik heb gekookt!{% endcall %}
+                </form>
+            {% endif %}
+        </section>
+    </div>
+
+    <section>
+        <h2 class="mb-3 text-lg font-bold">Klassen</h2>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {% for item in classes %}
+                <div class="rounded-2xl bg-card p-4 shadow-card {{ "ring-2 ring-warning/60" if item.is_maxed }}">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-2xl" aria-hidden="true">{{ item.emoji }}</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-bold">{{ item.label }}</h3>
+                                <span class="text-sm font-extrabold tabular-nums">Level {{ item.level }}</span>
+                            </div>
+                            <p class="truncate text-sm text-muted-foreground">{{ item.title }}</p>
+                            {% if item.rank %}
+                                <p class="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/20 px-2 py-0.5 text-xs font-bold text-warning-foreground">{{ item.rank.emoji }} {{ item.rank.label }} · +{{ item.bonus_percent }}% XP</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-secondary" role="progressbar"
+                        aria-label="Voortgang {{ item.label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ item.percent }}">
+                        <div class="h-full rounded-full transition-all {{ "bg-warning" if item.is_maxed else "bg-primary" }}" style="width: {{ item.percent }}%"></div>
+                    </div>
+                    <p class="mt-1 text-xs text-muted-foreground tabular-nums">
+                        {% if item.is_maxed %}Maximaal level bereikt!
+                        {% else %}{{ item.xp_into_level }} / {{ item.xp_for_next }} XP naar level {{ item.level + 1 }}{% endif %}
+                    </p>
+
+                    {% if item.is_maxed %}
+                        {% call ui.action("/held/prestige/" ~ item.class, confirm="Prestige doen? Je gaat in " ~ item.label ~ " terug naar level 1, met een prestige-rang en voortaan meer XP.") %}
+                            {% call ui.button(attrs={"type": "submit", "class": "mt-3 w-full rounded-full"}) %}⭐ Prestige{% endcall %}
+                        {% endcall %}
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+        <section>
+            <h2 class="mb-3 flex items-center justify-between text-lg font-bold">
+                <span>🛡️ Gilde</span>
+                <span class="text-sm font-semibold text-muted-foreground">Gilde-level {{ guild_level }}</span>
+            </h2>
+            <div class="divide-y divide-border rounded-2xl bg-card shadow-card">
+                {% for member in guild %}
+                    <div class="flex items-center gap-3 px-4 py-3">
+                        {{ ui.avatar(member.user) }}
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-semibold">
+                                {{ member.user.name }}
+                                {% if member.user.id == me.id %}<span class="text-xs text-muted-foreground">(jij)</span>{% endif %}
+                            </p>
+                            <p class="truncate text-xs text-muted-foreground">{{ member.best.emoji ~ " " ~ member.best.full_title if member.best else "Nog geen XP" }}</p>
+                        </div>
+                        <span class="text-sm font-extrabold tabular-nums">{{ member.level }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section>
+            <h2 class="mb-3 text-lg font-bold">Laatst verdiend</h2>
+            {% if not recent %}
+                <p class="rounded-2xl bg-card p-4 text-sm text-muted-foreground shadow-card">Nog niets. Geef je taken een klasse, dan levert afvinken XP op.</p>
+            {% else %}
+                <div class="divide-y divide-border rounded-2xl bg-card shadow-card">
+                    {% for event in recent %}
+                        <div class="flex items-center gap-3 px-4 py-2.5 text-sm">
+                            <span aria-hidden="true">{{ event.emoji }}</span>
+                            <span class="min-w-0 flex-1 truncate">{{ event.label }}</span>
+                            <span class="font-bold tabular-nums text-primary">+{{ event.amount }} XP</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}
