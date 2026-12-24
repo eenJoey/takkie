@@ -2,7 +2,7 @@ use app::models::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::{at, member};
+use crate::{at, join, member};
 
 async fn recipe(household: &Household, title: &str) -> Recipe {
     let slug = Recipe::unique_slug(title).await.unwrap();
@@ -75,6 +75,57 @@ async fn only_own_recipes_and_real_dates(app: Application) -> laravel::Result<()
         .await
         .assert_not_found();
     assert_eq!(MealPlanEntry::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_can_be_chosen_as_cook(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-10-27 10:00"));
+    let (joey, household) = member("Joey").await;
+    let sanne = join(&household, "Sanne").await;
+    let (stranger, elsewhere) = member("Buurman").await;
+    let today = "/weekmenu/2026-10-27";
+    let choose = |id: String| {
+        app.post(format!("{today}/kok"))
+            .form([("cook_id", id)])
+            .acting_as(&joey)
+    };
+    let cook = async || {
+        let entry = MealPlanEntry::first_where(MealPlanEntry::household_id.eq(household.id)).await;
+        entry.unwrap().unwrap().cook_id
+    };
+    // zonder gerecht geen kok
+    choose(sanne.id.to_string()).await.assert_status(422);
+    app.post(today).form([("title", "Pizza")]).acting_as(&joey).await;
+    choose(stranger.id.to_string()).await.assert_status(422);
+    assert_eq!(cook().await, None);
+
+    choose(sanne.id.to_string()).await.assert_redirect();
+    // de kok blijft staan als het gerecht verandert
+    app.post(today).form([("title", "Soep")]).acting_as(&joey).await;
+    assert_eq!(cook().await, Some(sanne.id));
+    app.get("/dashboard").acting_as(&joey).await.assert_see("Sanne kookt");
+    app.get("/held").acting_as(&joey).await.assert_see("Soep, Sanne kookt");
+    choose(String::new()).await.assert_redirect();
+    assert_eq!(cook().await, None);
+
+    // wie het huishouden verlaat, kookt daar niet meer; in een ander huishouden wel
+    choose(sanne.id.to_string()).await.assert_redirect();
+    create!(MealPlanEntry {
+        household_id: elsewhere.id,
+        date: "2026-10-27".parse::<laravel::time::civil::Date>()?,
+        title: "Wraps",
+        cook_id: Some(sanne.id),
+    })
+    .await?;
+    app.post("/household/leave")
+        .acting_as(&sanne)
+        .await
+        .assert_redirect_to("/");
+    assert_eq!(cook().await, None);
+    let other = MealPlanEntry::first_where(MealPlanEntry::household_id.eq(elsewhere.id)).await?;
+    assert_eq!(other.unwrap().cook_id, Some(sanne.id));
 
     Ok(())
 }

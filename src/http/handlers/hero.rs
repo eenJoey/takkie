@@ -16,6 +16,7 @@ pub async fn show(member: Member) -> laravel::Result<View> {
     let menu = MealPlanEntry::query()
         .filter(MealPlanEntry::household_id.eq(household.id) & MealPlanEntry::date.eq(today::date()?))
         .with(MealPlanEntry::recipe)
+        .with(MealPlanEntry::cook)
         .first()
         .await?
         .map(|entry| super::today::meal_json(&entry));

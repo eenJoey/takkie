@@ -139,9 +139,13 @@ pub struct MealPlanEntry {
     pub date: Date,
     pub recipe_id: Option<u64>,
     pub title: String,
+    pub cook_id: Option<u64>,
     pub created_by: Option<u64>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
     #[belongs_to]
     pub recipe: BelongsTo<Option<Recipe>>,
+    /// Wie uit het huishouden die dag kookt.
+    #[belongs_to(foreign_key = "cook_id")]
+    pub cook: BelongsTo<Option<User>>,
 }

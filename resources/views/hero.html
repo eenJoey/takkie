@@ -34,7 +34,7 @@
                     {% endcall %}
                     <p class="text-xs text-muted-foreground">
                         Recept van het weekmenu +15 XP · voor het eerst gekookt +20 XP.
-                        {% if menu %}Vandaag op het menu: {{ menu.title }}.{% endif %}
+                        {% if menu %}Vandaag op het menu: {{ menu.title }}{% if menu.cook %}, {{ menu.cook.name }} kookt{% endif %}.{% endif %}
                     </p>
                     {% call ui.button(attrs={"type": "submit", "class": "w-full rounded-full", "data-turbo-submits-with": "Bezig…"}) %}Ik heb gekookt!{% endcall %}
                 </form>

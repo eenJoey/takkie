@@ -6,10 +6,11 @@
     {{ ui.page_header("Profiel", subtitle="Beheer je gegevens en voorkeuren.", class="lg:col-span-2") }}
 
     <section class="space-y-5 rounded-3xl bg-card p-6 shadow-card">
-        <form method="POST" action="/profiel/foto" enctype="multipart/form-data" x-data>
+        <form method="POST" action="/profiel/foto" enctype="multipart/form-data"
+            x-data="{ clicks: 0, egg: false, click() { if (++this.clicks >= 10 && ! this.egg) { this.egg = true; setTimeout(() => { this.egg = false; this.clicks = 0 }, 6000) } } }">
             {{ csrf_field() }}
             <div class="flex items-center gap-4">
-                <button type="button" x-on:click="$refs.photo.click()" class="group relative rounded-full" aria-label="Profielfoto wijzigen">
+                <button type="button" x-on:click="click()" class="group relative rounded-full" aria-label="Profielfoto wijzigen">
                     {{ ui.avatar(me, class="size-20 text-2xl") }}
                     <span class="absolute inset-0 flex items-center justify-center rounded-full bg-foreground/40 opacity-0 transition group-hover:opacity-100">{{ ui.icon("camera", class="size-6 text-background") }}</span>
                 </button>
@@ -20,6 +21,8 @@
                 <input x-ref="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="hidden" x-on:change="if ($el.files.length) $el.form.requestSubmit()">
             </div>
             {{ ui.field_error(error("photo")) }}
+            {# easter egg: zwevende bol na 10 klikken op de profielfoto #}
+            <div x-show="egg" x-cloak class="takkie-egg-ball" aria-hidden="true">🌿</div>
         </form>
 
         <form method="POST" action="/profiel/naam" class="space-y-3">

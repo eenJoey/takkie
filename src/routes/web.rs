@@ -62,6 +62,7 @@ pub fn routes(route: &mut Router) {
             route.get("/weekmenu", week_menu::show);
             route.post("/weekmenu/{date}", week_menu::store);
             route.delete("/weekmenu/{date}", week_menu::destroy);
+            route.post("/weekmenu/{date}/kok", week_menu::choose_cook);
 
             route.get("/recipes", recipes::index);
             route.post("/recipes", recipes::store);

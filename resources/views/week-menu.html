@@ -36,6 +36,18 @@
                         {% call ui.button(variant="danger-icon", attrs={"type": "submit"}) %}{{ ui.icon("x") }}<span class="sr-only">Leeg maken</span>{% endcall %}
                     {% endcall %}
                 </div>
+                <form method="POST" action="{{ url }}/kok" class="flex items-center gap-2" x-data>
+                    {{ csrf_field() }}
+                    {% if day.meal.cook %}
+                        {{ ui.avatar(day.meal.cook, class="size-8 text-sm") }}
+                    {% else %}
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm" aria-hidden="true">🧑‍🍳</span>
+                    {% endif %}
+                    {% call ui.select({"name": "cook_id", "aria-label": "Wie kookt er op " ~ day.name ~ "?", "x-on:change": "$el.form.requestSubmit()"}) %}
+                        <option value="">Nog niemand kookt</option>
+                        {% for member in members %}<option value="{{ member.id }}" {% if day.meal.cook and day.meal.cook.id == member.id %}selected{% endif %}>{{ member.name }} kookt</option>{% endfor %}
+                    {% endcall %}
+                </form>
             {% else %}
                 <div id="plan-{{ day.date }}" x-data="{ free: false }" class="space-y-2">
                     <form method="POST" action="{{ url }}" x-show="! free">

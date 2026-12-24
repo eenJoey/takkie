@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::http::Request;
 use laravel::model::update;
 use laravel::prelude::*;
@@ -7,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::actions;
 use crate::http::Member;
-use crate::models::{HouseholdInvite, HouseholdMember, HouseholdRole, User};
+use crate::models::{HouseholdInvite, HouseholdMember, HouseholdRole, MealPlanEntry, User};
 use crate::support::flash::{Flash, refusal};
 use crate::support::hero;
 
@@ -105,7 +106,16 @@ pub async fn leave(member: Member) -> laravel::Result<Redirect> {
     let Member { mut user, household } = member;
     let membership = HouseholdMember::of(user.id, household.id).await?.or_abort(403)?;
     laravel::abort_if(membership.role == HouseholdRole::Owner, 403)?;
-    membership.delete().await?;
+    db::transaction(async |_| {
+        membership.delete().await?;
+        // een ex-lid kookt niet meer in dit huishouden
+        let cooking = MealPlanEntry::query()
+            .filter(MealPlanEntry::household_id.eq(household.id) & MealPlanEntry::cook_id.eq(user.id));
+        update!(cooking { cook_id: None }).await?;
+
+        Ok(())
+    })
+    .await?;
     update!(user {
         current_household_id: None
     })

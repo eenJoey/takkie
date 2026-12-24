@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::today::meal_json;
 use crate::http::Member;
-use crate::models::{MealPlanEntry, Recipe};
+use crate::models::{HouseholdMember, MealPlanEntry, Recipe};
 use crate::support::text::limit;
 use crate::support::today;
 
@@ -25,6 +25,7 @@ pub async fn show(member: Member, Query(query): Query<Week>) -> laravel::Result<
         .filter(MealPlanEntry::household_id.eq(member.household.id))
         .filter(MealPlanEntry::date.ge(monday) & MealPlanEntry::date.le(sunday))
         .with(MealPlanEntry::recipe)
+        .with(MealPlanEntry::cook)
         .get()
         .await?;
     let mut days: Vec<Value> = Vec::new();
@@ -39,9 +40,15 @@ pub async fn show(member: Member, Query(query): Query<Week>) -> laravel::Result<
         }));
     }
     let recipes = recipe_options(member.household.id).await?;
+    let mut members = member.household.members().await?;
+    members.sort_by_key(|membership| membership.user.name.to_lowercase());
+    let members: Vec<Value> = members
+        .iter()
+        .map(|m| json!({ "id": m.user_id, "name": m.user.name }))
+        .collect();
     let title = format!("{} – {}", today::short_date(monday), today::short_date(sunday));
 
-    Ok(view("week-menu", data! { week, title, days, recipes }))
+    Ok(view("week-menu", data! { week, title, days, recipes, members }))
 }
 
 pub async fn recipe_options(household_id: u64) -> laravel::Result<Vec<Value>> {
@@ -98,6 +105,27 @@ pub async fn store(
             .await?;
         }
     }
+
+    Ok(Redirect::back())
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct ChooseCook {
+    cook_id: Option<u64>,
+}
+
+/// Wie er kookt op een dag met een gerecht; leeg = niemand. Alleen leden van het eigen huishouden.
+pub async fn choose_cook(
+    member: Member,
+    Params(date): Params<Date>,
+    Valid(form): Valid<ChooseCook>,
+) -> laravel::Result<Redirect> {
+    let mut entry = entry(&member, date).await?.or_abort(422)?;
+    if let Some(id) = form.cook_id {
+        HouseholdMember::of(id, member.household.id).await?.or_abort(422)?;
+    }
+    update!(entry { cook_id: form.cook_id }).await?;
 
     Ok(Redirect::back())
 }

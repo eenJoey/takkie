@@ -49,6 +49,7 @@ pub async fn show(member: Member, Query(day): Query<Day>) -> laravel::Result<Vie
     let meal = MealPlanEntry::query()
         .filter(MealPlanEntry::household_id.eq(member.household.id) & MealPlanEntry::date.eq(shown))
         .with(MealPlanEntry::recipe)
+        .with(MealPlanEntry::cook)
         .first()
         .await?
         .map(|entry| meal_json(&entry));
@@ -75,5 +76,6 @@ pub fn meal_json(entry: &MealPlanEntry) -> Value {
         "title": recipe.map_or(&entry.title, |recipe| &recipe.title),
         "slug": recipe.map(|recipe| &recipe.slug),
         "recipe_id": entry.recipe_id,
+        "cook": entry.cook.as_ref().map(|cook| cook.card()),
     })
 }
