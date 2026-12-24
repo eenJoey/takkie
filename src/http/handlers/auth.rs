@@ -2,7 +2,7 @@ use laravel::auth::{Auth, Passwords};
 use laravel::hash::Password;
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::rate_limit::Limit;
+use laravel::rate_limit::{self, Limit};
 use laravel::view::View;
 
 use crate::models::User;
@@ -90,6 +90,11 @@ pub async fn send_reset_link(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
 ) -> laravel::Result<Redirect> {
+    // telt per adres, ook als er geen account is: anders verraadt de melding wie er een account heeft
+    let key = format!("password-reset:{}", form.email);
+    if rate_limit::attempt(&key, Limit::per_minute(1)).await?.is_err() {
+        return Ok(Flash::error("Even geduld voordat je het opnieuw probeert.").back());
+    }
     passwords.send_reset_link(&form.email).await?;
 
     Ok(Redirect::back().with("sent", true))

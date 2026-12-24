@@ -17,6 +17,8 @@ docker compose restart app
 - Mailpit: http://localhost:8026
 - MariaDB: 127.0.0.1:3317 (root / takkie)
 
+Testgebruiker met een huishouden en een voorbeeldlijst (alleen lokaal of TEST, zie `database/seeders/mod.rs`): `docker compose exec app cargo run -- db:seed`.
+
 De herinneringen lopen via de scheduler: `docker compose --profile scheduler up -d`.
 
 ## Testen

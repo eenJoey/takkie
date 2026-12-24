@@ -1,5 +1,5 @@
 use app::http::middleware::PWA_COOKIE;
-use app::models::User;
+use app::models::{TodoList, User};
 use laravel::auth::ResetPasswordEmail;
 use laravel::auth::social::{self, Provider};
 use laravel::mail;
@@ -139,6 +139,16 @@ async fn a_reset_link_changes_the_password_once(app: Application) -> laravel::Re
             .follow_redirects()
             .await
             .assert_see("Check je inbox voor de reset link.");
+        // te snel opnieuw: ook voor een onbekend adres dezelfde melding
+        app.post("/forgot-password")
+            .from("/forgot-password")
+            .form([("email", email)])
+            .await
+            .assert_redirect_to("/forgot-password")
+            .assert_session_has(
+                "flash.toast",
+                toast("error", "Even geduld voordat je het opnieuw probeert."),
+            );
     }
     let sent = mail.queued::<ResetPasswordEmail>();
     assert_eq!(sent.len(), 1);
@@ -278,6 +288,26 @@ async fn logging_out_removes_the_remember_cookie(app: Application) -> laravel::R
         .cookie("remember_web", &remember)
         .await
         .assert_redirect_to("/login");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_seeder_creates_a_test_account_with_a_list(app: Application) -> laravel::Result<()> {
+    app::seeders::database().await?;
+
+    app.post("/login")
+        .form([("email", "test@example.com"), ("password", "password")])
+        .await
+        .assert_redirect_to("/");
+    let user = User::query().first().await?.unwrap();
+    let list = TodoList::first_where(TodoList::name.eq("Boodschappen")).await?.unwrap();
+    app.get(format!("/lists/{}", list.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("Supermarkt")
+        .assert_see("Appels");
 
     Ok(())
 }
